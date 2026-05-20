@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>دفتر الإنجاز</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#116A52', 
+                        primaryDark: '#0d4f3d', 
+                        accent: '#85dec8' 
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; overflow-x: hidden; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .modal-enter { animation: slideUp 0.3s ease-out forwards; }
+        @keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        ::selection { background-color: #116A52; color: white; }
+    </style>
+</head>
+<body class="bg-[#f8fafc] dark:bg-[#121212] text-gray-800 dark:text-gray-200 antialiased min-h-screen relative pb-28 transition-colors duration-300">
+
+    <!-- ================= الشريط العلوي ================= -->
+    <header class="bg-primary dark:bg-primaryDark border-b border-black px-4 py-3 sticky top-0 z-30 flex justify-between items-center transition-colors duration-300">
+        <div class="flex gap-2">
+            <button onclick="openSidebar()" class="w-10 h-10 rounded-xl bg-white/10 border border-black flex items-center justify-center hover:bg-white/20 transition text-white">
+                <i class="ph ph-list text-xl"></i>
+            </button>
+            <button onclick="openCalendarModal()" class="relative w-10 h-10 rounded-xl bg-white/10 border border-black flex items-center justify-center hover:bg-white/20 transition text-white">
+                <i class="ph ph-calendar-blank text-xl"></i>
+                <span id="header-date-badge" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold mt-1.5 text-accent">1</span>
+            </button>
+        </div>
+        <div class="hidden sm:block text-center flex-1 text-white font-bold text-lg">دفتر الإنجاز</div>
+        <div class="flex gap-2">
+            <div id="firebaseStatus" title="جاري الاتصال بقاعدة البيانات" aria-label="جاري الاتصال بقاعدة البيانات" class="relative w-10 h-10 rounded-xl bg-white/10 border border-black flex items-center justify-center text-white transition">
+                <i id="firebaseStatusIcon" class="ph ph-database text-xl text-amber-300"></i>
+                <span id="firebaseStatusDot" class="absolute top-1.5 right-1.5 w-3 h-3 rounded-full bg-amber-400 border border-black animate-pulse"></span>
+            </div>
+            <button onclick="toggleTheme()" class="w-10 h-10 rounded-xl bg-white/10 border border-black flex items-center justify-center hover:bg-white/20 transition text-white">
+                <i id="theme-icon" class="ph ph-moon text-xl"></i>
+            </button>
+            <button class="w-10 h-10 rounded-xl bg-white/10 border border-black flex items-center justify-center hover:bg-white/20 transition text-white">
+                <i class="ph ph-user text-xl"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- عنوان القسم الحالي والفلترة بالفئة -->
+    <div class="px-4 mt-6 flex justify-between items-center gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+            <h2 class="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2 truncate" id="main-header-title">
+                <i id="header-icon" class="ph-fill ph-note text-primary dark:text-accent"></i> الملاحظات
+            </h2>
+            <span class="hidden sm:inline-block text-[10px] font-bold bg-primary/10 dark:bg-accent/20 text-primary dark:text-accent px-2 py-0.5 rounded-full border border-primary dark:border-accent shrink-0" id="item-count-badge">0</span>
+        </div>
+        
+        <!-- فلتر الفئات -->
+        <select id="categoryFilter" onchange="renderData()" class="text-gray-700 dark:text-gray-300 text-xs font-bold border border-black dark:border-gray-700 bg-white dark:bg-[#1e1e1e] px-2 py-2 rounded-lg outline-none cursor-pointer shadow-sm max-w-[130px] truncate">
+            <option value="all">كل الفئات</option>
+            <!-- سيتم إضافة الفئات هنا برمجياً -->
+        </select>
+    </div>
+
+    <!-- منطقة عرض المحتوى -->
+    <main class="px-4 mt-4 space-y-3" id="content-area">
+        <!-- يتم حقن البطاقات هنا -->
+    </main>
+
+
+    <!-- ================= الشريط السفلي ================= -->
+    <nav class="fixed bottom-0 left-0 w-full bg-primary dark:bg-primaryDark border-t border-black h-[65px] z-40 flex justify-between px-6 items-center transition-colors duration-300">
+        <div class="flex gap-4 sm:gap-8 w-full justify-start">
+            <button onclick="switchCategory('notes')" class="nav-btn flex flex-col items-center justify-center w-12 transition-transform active:scale-90" data-cat="notes">
+                <div class="icon-container w-9 h-9 rounded-xl flex items-center justify-center transition-all border border-transparent">
+                    <i class="ph ph-note text-2xl"></i>
+                </div>
+                <span class="text-[10px] font-semibold mt-0.5">ملاحظات</span>
+            </button>
+            <button onclick="switchCategory('tasks')" class="nav-btn flex flex-col items-center justify-center w-12 transition-transform active:scale-90" data-cat="tasks">
+                <div class="icon-container w-9 h-9 rounded-xl flex items-center justify-center transition-all border border-transparent">
+                    <i class="ph ph-check-square-offset text-2xl"></i>
+                </div>
+                <span class="text-[10px] font-semibold mt-0.5">مهام</span>
+            </button>
+        </div>
+        
+        <div class="w-20 shrink-0 relative"></div> 
+
+        <div class="flex gap-4 sm:gap-8 w-full justify-end">
+            <button onclick="switchCategory('links')" class="nav-btn flex flex-col items-center justify-center w-12 transition-transform active:scale-90" data-cat="links">
+                <div class="icon-container w-9 h-9 rounded-xl flex items-center justify-center transition-all border border-transparent">
+                    <i class="ph ph-link text-2xl"></i>
+                </div>
+                <span class="text-[10px] font-semibold mt-0.5">روابط</span>
+            </button>
+            <button onclick="switchCategory('work')" class="nav-btn flex flex-col items-center justify-center w-12 transition-transform active:scale-90" data-cat="work">
+                <div class="icon-container w-9 h-9 rounded-xl flex items-center justify-center transition-all border border-transparent">
+                    <i class="ph ph-gear text-2xl"></i>
+                </div>
+                <span class="text-[10px] font-semibold mt-0.5">عمل</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- الزر العائم المركزي (FAB) -->
+    <button onclick="openModal()" class="fixed bottom-6 left-1/2 -translate-x-1/2 w-14 h-14 bg-accent text-[#1a1a1a] rounded-full flex items-center justify-center border border-black z-50 hover:bg-[#68c5b0] transition-transform active:scale-95 shadow-lg">
+        <i class="ph ph-plus text-2xl font-bold"></i>
+    </button>
+
+    <!-- القائمة الجانبية -->
+    <div id="sidebarOverlay" onclick="closeSidebar()" class="fixed inset-0 bg-black/60 z-50 hidden opacity-0 backdrop-blur-sm transition-opacity"></div>
+    <aside id="sidebarMenu" class="fixed top-0 right-0 h-full w-72 bg-white dark:bg-[#1e1e1e] z-50 transform translate-x-full border-l border-black flex flex-col transition-transform duration-300 shadow-2xl">
+        <div class="bg-primary dark:bg-primaryDark border-b border-black p-6 flex items-center gap-4 text-white">
+            <div class="w-12 h-12 bg-white/10 border border-black rounded-full flex items-center justify-center text-accent"><i class="ph ph-user text-2xl"></i></div>
+            <div><h2 class="font-bold text-lg">ليفان حساب</h2><p class="text-xs text-white/70">حساب مجاني</p></div>
+        </div>
+        <div class="flex-1 p-4 space-y-2">
+            <button onclick="openSettingsModal()" class="w-full flex items-center gap-3 p-3 rounded-xl border border-transparent hover:border-black dark:hover:border-gray-700 text-gray-700 dark:text-gray-300 transition"><i class="ph ph-gear text-xl"></i> <span class="font-semibold text-sm">الإعدادات</span></button>
+            <button class="w-full flex items-center gap-3 p-3 rounded-xl border border-transparent hover:border-black dark:hover:border-gray-700 text-gray-700 dark:text-gray-300 transition"><i class="ph ph-chart-pie-slice text-xl"></i> <span class="font-semibold text-sm">الإحصائيات</span></button>
+            <hr class="border-black dark:border-gray-800 my-2">
+            <button class="w-full flex items-center gap-3 p-3 rounded-xl border border-transparent hover:border-black dark:hover:border-gray-700 text-rose-600 dark:text-rose-400 transition"><i class="ph ph-sign-out text-xl"></i> <span class="font-semibold text-sm">تسجيل الخروج</span></button>
+        </div>
+    </aside>
+
+
+    <!-- ================= النوافذ المنبثقة ================= -->
+
+    <!-- 1. نافذة الإضافة الديناميكية -->
+    <div id="addModal" class="fixed inset-0 bg-black/60 z-50 hidden flex-col justify-end backdrop-blur-sm">
+        <div class="bg-white dark:bg-[#1e1e1e] border-t border-black w-full rounded-t-3xl p-6 pb-12 modal-enter max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-gray-800 dark:text-white" id="modal-title">إضافة</h3>
+                <button onclick="closeModal()" class="w-8 h-8 bg-gray-100 dark:bg-[#2a2a2a] border border-black rounded-full flex items-center justify-center text-gray-700 dark:text-gray-300 transition">
+                    <i class="ph ph-x"></i>
+                </button>
+            </div>
+            
+            <form id="addForm" onsubmit="saveItem(event)" class="space-y-4">
+                <input type="hidden" id="itemId">
+                
+                <!-- حقل اختيار الفئة (موجود في كل الأقسام) -->
+                <div class="space-y-2 bg-gray-50 dark:bg-[#2a2a2a]/50 p-3 rounded-xl border border-gray-200 dark:border-gray-700 mb-2">
+                    <div class="flex justify-between items-center">
+                        <label class="text-sm font-semibold text-gray-700 dark:text-gray-300">الفئة (Category)</label>
+                        <button type="button" onclick="addNewCategory()" class="text-[11px] font-bold text-primary dark:text-accent flex items-center gap-1 bg-white dark:bg-[#1e1e1e] border border-primary/30 dark:border-accent/30 px-2 py-1 rounded-md hover:bg-primary hover:text-white transition">
+                            <i class="ph ph-gear"></i> إدارة الفئات
+                        </button>
+                    </div>
+                    <select id="itemCategory" class="w-full bg-white dark:bg-[#1e1e1e] border border-black dark:border-gray-600 text-gray-800 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:border-primary transition text-sm font-semibold cursor-pointer">
+                        <!-- سيتم تعبئته برمجياً -->
+                    </select>
+                </div>
+
+                <!-- الحقول الأساسية -->
+                <div id="basicFields" class="space-y-4">
+                    <div class="space-y-2">
+                        <label class="text-sm font-semibold text-gray-700 dark:text-gray-400 block" id="titleLabel">العنوان</label>
+                        <input type="text" id="itemTitle" class="w-full bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-gray-800 dark:text-white rounded-xl px-4 py-3 focus:outline-none focus:border-primary transition">
+                    </div>
+
+                    <div class="space-y-2" id="urlField" style="display:none;">
+                        <label class="text-sm font-semibold text-gray-700 dark:text-gray-400 block">الرابط (URL)</label>
+                        <input type="url" id="itemUrl" placeholder="https://..." class="w-full bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-blue-600 dark:text-blue-400 rounded-xl px-4 py-3 focus:outline-none focus:border-primary transition" dir="ltr">
+                    </div>
+
+                    <div class="space-y-2" id="contentField">
+                        <label class="text-sm font-semibold text-gray-700 dark:text-gray-400 block" id="contentLabel">التفاصيل</label>
+                        <textarea id="itemContent" rows="4" class="w-full bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-gray-800 dark:text-white rounded-xl px-4 py-3 focus:outline-none focus:border-primary resize-none transition leading-relaxed"></textarea>
+                    </div>
+                </div>
+
+                <!-- حقول قسم "العمل" -->
+                <div id="workFields" style="display:none;" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-xs font-semibold text-gray-700 dark:text-gray-400 block">RM</label>
+                            <select id="workRm" class="w-full bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-gray-800 dark:text-white rounded-xl px-3 py-2.5 focus:outline-none focus:border-primary transition text-left font-bold" dir="ltr">
+                                <option value="RM1">RM1</option> <option value="RM2">RM2</option> <option value="RM3">RM3</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-xs font-semibold text-gray-700 dark:text-gray-400 block">ST</label>
+                            <select id="workSt" class="w-full bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-gray-800 dark:text-white rounded-xl px-3 py-2.5 focus:outline-none focus:border-primary transition text-left font-bold" dir="ltr"></select>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-xs font-semibold text-gray-700 dark:text-gray-400 block">النوع</label>
+                            <select id="workRbRd" class="w-full bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-gray-800 dark:text-white rounded-xl px-3 py-2.5 focus:outline-none focus:border-primary transition text-left font-bold" dir="ltr" onchange="updateCustomInputLabel(this.value)">
+                                <option value="RB">RB</option> <option value="RD">RD</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-xs font-semibold text-gray-700 dark:text-gray-400 block">العملية</label>
+                            <select id="workOperation" class="w-full bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-gray-800 dark:text-white rounded-xl px-3 py-2.5 focus:outline-none focus:border-primary transition text-left font-bold" dir="ltr">
+                                <option value="Notching">Notching</option> <option value="Grinding">Grinding</option> <option value="Turning">Turning</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label class="text-xs font-semibold text-gray-700 dark:text-gray-400 block" id="customInputLabel">قيمة RB</label>
+                        <input type="text" id="workCustomInput" placeholder="اكتب هنا..." class="w-full bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-gray-800 dark:text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-primary transition text-left" dir="ltr">
+                    </div>
+
+                    <div class="space-y-1">
+                        <label class="text-xs font-semibold text-gray-700 dark:text-gray-400 block">الريفيرونس (Reference)</label>
+                        <input type="text" id="workReference" placeholder="REF-XXXX..." class="w-full bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-gray-800 dark:text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-primary transition text-left" dir="ltr">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-primary dark:bg-primaryDark text-white border border-black font-bold py-3.5 rounded-xl mt-4 hover:opacity-90 transition-all shadow-sm">
+                    حفظ العنصر
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. نافذة قراءة ملاحظة -->
+    <div id="viewModal" class="fixed inset-0 bg-black/60 z-50 hidden flex-col justify-end backdrop-blur-sm">
+        <div class="bg-white dark:bg-[#1e1e1e] border-t border-black w-full h-[85vh] rounded-t-3xl p-6 pb-12 modal-enter flex flex-col shadow-2xl">
+            <div class="flex justify-between items-center mb-4 pb-4 border-b border-black dark:border-gray-800">
+                <div class="flex gap-2">
+                    <button onclick="copyViewContent()" id="copyBtn" class="flex items-center gap-1 bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-gray-800 dark:text-gray-300 px-3 py-1.5 rounded-lg text-sm font-semibold transition">
+                        <i class="ph ph-copy"></i> <span id="copyText">نسخ</span>
+                    </button>
+                    <button onclick="saveViewContent()" class="flex items-center gap-1 bg-primary dark:bg-primaryDark border border-black text-white px-3 py-1.5 rounded-lg text-sm font-semibold transition">
+                        حفظ التعديلات
+                    </button>
+                </div>
+                <button onclick="closeViewModal()" class="w-8 h-8 bg-gray-100 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 rounded-full flex items-center justify-center text-gray-700 dark:text-gray-300 transition">
+                    <i class="ph ph-x"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-y-auto hide-scrollbar space-y-4 pt-2">
+                <input type="hidden" id="viewItemId">
+                <span id="viewCategoryBadge" class="inline-block bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded text-[10px] font-bold border border-black dark:border-gray-600 mb-1">عام</span>
+                <input type="text" id="viewTitle" class="w-full text-2xl font-bold text-gray-800 dark:text-white bg-transparent border border-transparent focus:border-black dark:focus:border-gray-700 focus:bg-gray-50 dark:focus:bg-[#2a2a2a] rounded-lg p-2 outline-none transition mb-2">
+                <textarea id="viewContent" class="w-full h-[calc(100%-100px)] text-gray-700 dark:text-gray-300 bg-transparent border border-transparent focus:border-black dark:focus:border-gray-700 focus:bg-gray-50 dark:focus:bg-[#2a2a2a] rounded-lg p-2 outline-none resize-none leading-relaxed transition"></textarea>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- 3. نافذة الإعدادات وإدارة الفئات -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/60 z-[70] hidden flex-col justify-center items-center backdrop-blur-sm px-4">
+        <div class="bg-white dark:bg-[#1e1e1e] w-full max-w-md rounded-3xl p-6 shadow-2xl modal-enter border border-black max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-5 pb-4 border-b border-black dark:border-gray-800">
+                <div>
+                    <h3 class="text-xl font-bold text-gray-800 dark:text-white">الإعدادات</h3>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">إضافة، تعديل وحذف الفئات</p>
+                </div>
+                <button onclick="closeSettingsModal()" class="w-8 h-8 bg-gray-100 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 rounded-full flex items-center justify-center text-gray-700 dark:text-gray-300 transition">
+                    <i class="ph ph-x"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="space-y-2">
+                    <label class="text-sm font-semibold text-gray-700 dark:text-gray-300 block">اختر القسم</label>
+                    <select id="settingsCategorySection" onchange="renderCategorySettings()" class="w-full bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 text-gray-800 dark:text-white rounded-xl px-4 py-3 focus:outline-none focus:border-primary transition font-bold cursor-pointer">
+                        <option value="notes">الملاحظات</option>
+                        <option value="tasks">المهام اليومية</option>
+                        <option value="links">الروابط المحفوظة</option>
+                        <option value="work">العمليات</option>
+                    </select>
+                </div>
+
+                <div class="bg-gray-50 dark:bg-[#2a2a2a]/60 border border-black dark:border-gray-700 rounded-2xl p-4 space-y-3">
+                    <label class="text-sm font-semibold text-gray-700 dark:text-gray-300 block">إضافة فئة جديدة</label>
+                    <div class="flex gap-2">
+                        <input id="newCategoryName" type="text" placeholder="مثال: مهم، صيانة، شخصي..." class="flex-1 min-w-0 bg-white dark:bg-[#1e1e1e] border border-black dark:border-gray-600 text-gray-800 dark:text-white rounded-xl px-4 py-3 focus:outline-none focus:border-primary transition">
+                        <button type="button" onclick="addCategoryFromSettings()" class="bg-primary dark:bg-primaryDark text-white border border-black font-bold px-4 rounded-xl hover:opacity-90 transition shrink-0">
+                            إضافة
+                        </button>
+                    </div>
+                    <p id="settingsMessage" class="hidden text-xs font-bold"></p>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="font-bold text-gray-800 dark:text-white">الفئات الحالية</h4>
+                        <span id="settingsCategoryCount" class="text-[11px] font-bold bg-primary/10 dark:bg-accent/20 text-primary dark:text-accent px-2 py-0.5 rounded-full border border-primary/30 dark:border-accent/30">0</span>
+                    </div>
+                    <div id="categoriesSettingsList" class="space-y-2"></div>
+                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-3 leading-relaxed">
+                        عند حذف فئة، لن يتم حذف العناصر الموجودة بداخلها، بل ستصبح بدون فئة فقط.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. نافذة الرزنامة -->
+    <div id="calendarModal" class="fixed inset-0 bg-black/60 z-50 hidden flex-col justify-center items-center backdrop-blur-sm px-4">
+        <div class="bg-white dark:bg-[#1e1e1e] w-full max-w-sm rounded-3xl p-6 shadow-2xl modal-enter border border-black">
+            <div class="flex justify-between items-center mb-6">
+                <button onclick="closeCalendarModal()" class="w-8 h-8 bg-gray-100 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 rounded-full flex items-center justify-center text-gray-700 dark:text-white transition"><i class="ph ph-x"></i></button>
+                <h3 class="text-lg font-bold text-gray-800 dark:text-white" id="cal-month-year"></h3>
+                <div class="flex gap-1">
+                    <button onclick="changeMonth(1)" class="w-8 h-8 bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 rounded-full flex items-center justify-center text-gray-700 dark:text-white"><i class="ph ph-caret-right"></i></button>
+                    <button onclick="changeMonth(-1)" class="w-8 h-8 bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-700 rounded-full flex items-center justify-center text-gray-700 dark:text-white"><i class="ph ph-caret-left"></i></button>
+                </div>
+            </div>
+            <div class="flex justify-center gap-4 mb-4 text-[11px] font-semibold border-b border-black dark:border-gray-800 pb-4 text-gray-700 dark:text-gray-300">
+                <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full border border-black bg-primary"></span> عمل (د1)</div>
+                <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full border border-black bg-rose-200 dark:bg-rose-900/60"></span> راحة (د2)</div>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center mb-2">
+                <div class="text-[10px] font-bold text-gray-500">أحد</div><div class="text-[10px] font-bold text-gray-500">إثن</div>
+                <div class="text-[10px] font-bold text-gray-500">ثلا</div><div class="text-[10px] font-bold text-gray-500">أرب</div>
+                <div class="text-[10px] font-bold text-gray-500">خمي</div><div class="text-[10px] font-bold text-gray-500">جمع</div>
+                <div class="text-[10px] font-bold text-gray-500">سبت</div>
+            </div>
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1"></div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
+        import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCqqQIey88U8Aqz3Jb_-sXIudzrEzPZPnI",
+            authDomain: "masarifi-4e451.firebaseapp.com",
+            projectId: "masarifi-4e451",
+            storageBucket: "masarifi-4e451.firebasestorage.app",
+            messagingSenderId: "792484875097",
+            appId: "1:792484875097:web:ed33c88f4da9322c121a48"
+        };
+
+        const firebaseApp = initializeApp(firebaseConfig);
+        const db = getFirestore(firebaseApp);
+
+        // بدون تسجيل دخول: كل النسخ تستخدم نفس المستند. لاحقاً يمكن ربطه بحساب مستخدم.
+        const cloudDocRef = doc(db, 'daftar_alinjaz', 'main');
+        let appHasStarted = false;
+        let cloudSaveTimer = null;
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str.replace(/[&<>'"]/g, function(tag) {
+                const chars = { '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' };
+                return chars[tag] || tag;
+            });
+        }
+        
+        function formatURL(url) {
+            if (!url) return '';
+            if (!url.startsWith('http://') && !url.startsWith('https://')) { return 'https://' + url; }
+            return url;
+        }
+
+        const stSelect = document.getElementById('workSt');
+        for (let i = 1; i <= 26; i++) {
+            let option = document.createElement('option');
+            option.value = `ST${i}`; option.text = `ST${i}`;
+            stSelect.appendChild(option);
+        }
+
+        function updateCustomInputLabel(value) {
+            document.getElementById('customInputLabel').innerText = `قيمة ${value}`;
+        }
+
+        let currentCategory = 'notes';
+
+        const sections = ['notes', 'tasks', 'links', 'work'];
+        const defaultCategories = {
+            notes: ['عام', 'أفكار', 'شخصي'],
+            tasks: ['اليوم', 'عمل', 'منزل'],
+            links: ['أدوات', 'مراجع', 'أخرى'],
+            work: ['عام', 'صيانة', 'إنتاج']
+        };
+
+        function getEmptyAppData() {
+            return {
+                notes: [],
+                tasks: [],
+                links: [],
+                work: [],
+                categories: JSON.parse(JSON.stringify(defaultCategories))
+            };
+        }
+
+        function saveLocalData() {
+            localStorage.setItem('productivityData', JSON.stringify(appData));
+        }
+
+        function saveData(options = {}) {
+            saveLocalData();
+            if (appHasStarted && !options.skipCloud) {
+                scheduleCloudSave();
+            }
+        }
+
+        function loadAppData() {
+            try {
+                const raw = localStorage.getItem('productivityData');
+                const parsed = raw ? JSON.parse(raw) : null;
+                return parsed && typeof parsed === 'object' ? parsed : getEmptyAppData();
+            } catch (error) {
+                return getEmptyAppData();
+            }
+        }
+
+        function setFirebaseStatus(message, type = 'info') {
+            const wrapper = document.getElementById('firebaseStatus');
+            const icon = document.getElementById('firebaseStatusIcon');
+            const dot = document.getElementById('firebaseStatusDot');
+            if (!wrapper || !icon || !dot) return;
+
+            wrapper.title = message;
+            wrapper.setAttribute('aria-label', message);
+
+            wrapper.className = 'relative w-10 h-10 rounded-xl bg-white/10 border border-black flex items-center justify-center text-white transition';
+            icon.className = 'ph ph-database text-xl transition-colors duration-300';
+            dot.className = 'absolute top-1.5 right-1.5 w-3 h-3 rounded-full border border-black transition-colors duration-300';
+
+            if (type === 'success') {
+                icon.classList.add('text-emerald-300');
+                dot.classList.add('bg-emerald-400');
+            } else if (type === 'error') {
+                icon.classList.add('text-rose-300');
+                dot.classList.add('bg-rose-500');
+            } else {
+                icon.classList.add('text-amber-300');
+                dot.classList.add('bg-amber-400', 'animate-pulse');
+            }
+        }
+
+        async function loadDataFromCloud() {
+            setFirebaseStatus('جاري الاتصال بقاعدة البيانات...', 'info');
+
+            try {
+                const snap = await getDoc(cloudDocRef);
+
+                if (snap.exists()) {
+                    const cloudData = snap.data();
+
+                    if (cloudData && cloudData.appData && typeof cloudData.appData === 'object') {
+                        appData = cloudData.appData;
+                        ensureAppDataShape();
+                        saveLocalData();
+                        setFirebaseStatus('متصل بقاعدة البيانات - تم تحميل البيانات من Firebase', 'success');
+                        return true;
+                    }
+                }
+
+                ensureAppDataShape();
+                await setDoc(cloudDocRef, {
+                    appData,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                saveLocalData();
+                setFirebaseStatus('متصل بقاعدة البيانات - تم إنشاء البيانات في Firebase', 'success');
+                return true;
+            } catch (error) {
+                console.error('Firebase load error:', error);
+                setFirebaseStatus('تعذر الاتصال بـ Firebase - التطبيق يعمل محلياً فقط', 'error');
+                return false;
+            }
+        }
+
+        function scheduleCloudSave() {
+            clearTimeout(cloudSaveTimer);
+            cloudSaveTimer = setTimeout(syncDataToCloud, 700);
+        }
+
+        async function syncDataToCloud() {
+            if (!appHasStarted) return;
+
+            try {
+                setFirebaseStatus('جاري حفظ التغييرات في Firebase...', 'info');
+                ensureAppDataShape();
+
+                await setDoc(cloudDocRef, {
+                    appData,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                setFirebaseStatus('تم حفظ التغييرات في Firebase', 'success');
+            } catch (error) {
+                console.error('Firebase save error:', error);
+                setFirebaseStatus('فشل الحفظ في Firebase - تم الحفظ محلياً فقط', 'error');
+            }
+        }
+
+        let appData = loadAppData();
+
+        function ensureAppDataShape() {
+            if (!appData || typeof appData !== 'object') {
+                appData = getEmptyAppData();
+            }
+
+            if (Array.isArray(appData.projects) && !Array.isArray(appData.work)) {
+                appData.work = appData.projects;
+            }
+            delete appData.projects;
+
+            sections.forEach(section => {
+                if (!Array.isArray(appData[section])) {
+                    appData[section] = [];
+                }
+            });
+
+            if (!appData.categories || typeof appData.categories !== 'object') {
+                appData.categories = {};
+            }
+
+            sections.forEach(section => {
+                if (!Array.isArray(appData.categories[section])) {
+                    appData.categories[section] = [...defaultCategories[section]];
+                }
+
+                appData.categories[section] = appData.categories[section]
+                    .filter(cat => typeof cat === 'string' && cat.trim() !== '')
+                    .map(cat => cat.trim())
+                    .filter((cat, index, arr) => arr.findIndex(item => item.toLowerCase() === cat.toLowerCase()) === index);
+
+                appData[section].forEach(item => {
+                    if (!item || typeof item !== 'object') return;
+                    if (typeof item.category !== 'string') item.category = '';
+                });
+            });
+        }
+
+        ensureAppDataShape();
+        saveLocalData();
+
+        const categoryInfo = {
+            notes: { title: 'الملاحظات', icon: 'ph-note' },
+            tasks: { title: 'المهام اليومية', icon: 'ph-check-square-offset' },
+            links: { title: 'الروابط المحفوظة', icon: 'ph-link' },
+            work:  { title: 'العمليات', icon: 'ph-gear' }
+        };
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else { document.documentElement.classList.remove('dark'); }
+            updateThemeIcon();
+        }
+
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            updateThemeIcon();
+            renderData();
+            if(document.getElementById('calendarModal').classList.contains('flex')) renderCalendar();
+        }
+
+        function updateThemeIcon() {
+            const isDark = document.documentElement.classList.contains('dark');
+            document.getElementById('theme-icon').className = isDark ? 'ph ph-sun text-xl text-amber-400' : 'ph ph-moon text-xl';
+        }
+
+        async function initApp() {
+            initTheme();
+            document.getElementById('header-date-badge').innerText = new Date().getDate();
+            initCalendar();
+
+            await loadDataFromCloud();
+
+            appHasStarted = true;
+            switchCategory(currentCategory);
+        }
+
+        // --- إدارة الفئات ---
+        function getSectionCategories(section) {
+            if (!appData.categories) appData.categories = {};
+            if (!Array.isArray(appData.categories[section])) {
+                appData.categories[section] = [];
+            }
+            return appData.categories[section];
+        }
+
+        function createOption(value, text) {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = text;
+            return option;
+        }
+
+        function populateCategoryFilters() {
+            const categories = getSectionCategories(currentCategory);
+
+            const filterSelect = document.getElementById('categoryFilter');
+            if (filterSelect) {
+                const oldFilterValue = filterSelect.value;
+                filterSelect.innerHTML = '';
+                filterSelect.appendChild(createOption('all', 'كل الفئات'));
+                categories.forEach(cat => filterSelect.appendChild(createOption(cat, cat)));
+                filterSelect.value = categories.includes(oldFilterValue) ? oldFilterValue : 'all';
+            }
+
+            const addSelect = document.getElementById('itemCategory');
+            if (addSelect) {
+                const oldAddValue = addSelect.value;
+                addSelect.innerHTML = '';
+                addSelect.appendChild(createOption('', 'عام (بدون فئة)'));
+                categories.forEach(cat => addSelect.appendChild(createOption(cat, cat)));
+                addSelect.value = categories.includes(oldAddValue) ? oldAddValue : '';
+            }
+        }
+
+        function addNewCategory() {
+            // الزر داخل نافذة الإضافة يفتح إدارة الفئات بدل prompt حتى لا يتعطل على بعض المتصفحات.
+            openSettingsModal(currentCategory);
+            setTimeout(() => {
+                const input = document.getElementById('newCategoryName');
+                if (input) input.focus();
+            }, 80);
+        }
+
+        function openSettingsModal(section = currentCategory) {
+            closeSidebar();
+            const modal = document.getElementById('settingsModal');
+            const select = document.getElementById('settingsCategorySection');
+            const input = document.getElementById('newCategoryName');
+            const msg = document.getElementById('settingsMessage');
+
+            if (select && sections.includes(section)) {
+                select.value = section;
+            }
+            if (input) input.value = '';
+            if (msg) {
+                msg.classList.add('hidden');
+                msg.textContent = '';
+            }
+
+            renderCategorySettings();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settingsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function showSettingsMessage(text, type = 'success') {
+            const msg = document.getElementById('settingsMessage');
+            if (!msg) return;
+            msg.textContent = text;
+            msg.classList.remove('hidden', 'text-rose-600', 'dark:text-rose-400', 'text-primary', 'dark:text-accent');
+            if (type === 'error') {
+                msg.classList.add('text-rose-600', 'dark:text-rose-400');
+            } else {
+                msg.classList.add('text-primary', 'dark:text-accent');
+            }
+        }
+
+        function addCategoryToSection(section, name) {
+            const safeName = String(name || '').trim();
+            if (!safeName) {
+                return { ok: false, message: 'اكتب اسم الفئة أولاً.' };
+            }
+
+            const categories = getSectionCategories(section);
+            const exists = categories.some(cat => cat.toLowerCase() === safeName.toLowerCase());
+            if (exists) {
+                return { ok: false, message: 'هذه الفئة موجودة مسبقاً.' };
+            }
+
+            categories.push(safeName);
+            saveData();
+            return { ok: true, message: 'تمت إضافة الفئة بنجاح.', name: safeName };
+        }
+
+        function addCategoryFromSettings() {
+            const select = document.getElementById('settingsCategorySection');
+            const input = document.getElementById('newCategoryName');
+            const section = select ? select.value : currentCategory;
+            const result = addCategoryToSection(section, input ? input.value : '');
+
+            showSettingsMessage(result.message, result.ok ? 'success' : 'error');
+
+            if (!result.ok) return;
+            if (input) input.value = '';
+
+            if (section === currentCategory) {
+                populateCategoryFilters();
+                const itemCategory = document.getElementById('itemCategory');
+                if (itemCategory) itemCategory.value = result.name;
+                renderData();
+            }
+
+            renderCategorySettings();
+        }
+
+        function renderCategorySettings() {
+            const select = document.getElementById('settingsCategorySection');
+            const list = document.getElementById('categoriesSettingsList');
+            const countBadge = document.getElementById('settingsCategoryCount');
+            if (!select || !list) return;
+
+            const section = select.value || currentCategory;
+            const categories = getSectionCategories(section);
+            list.innerHTML = '';
+
+            if (countBadge) countBadge.textContent = categories.length;
+
+            if (categories.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'text-center text-gray-500 dark:text-gray-400 border border-dashed border-gray-300 dark:border-gray-700 rounded-xl py-6 text-sm font-semibold';
+                empty.textContent = 'لا توجد فئات في هذا القسم.';
+                list.appendChild(empty);
+                return;
+            }
+
+            categories.forEach(cat => {
+                const usedCount = appData[section].filter(item => item && item.category === cat).length;
+
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 p-3 rounded-xl border border-black dark:border-gray-700 bg-white dark:bg-[#2a2a2a]';
+
+                const info = document.createElement('div');
+                info.className = 'min-w-0';
+
+                const name = document.createElement('div');
+                name.className = 'font-bold text-gray-800 dark:text-white truncate';
+                name.textContent = cat;
+
+                const meta = document.createElement('div');
+                meta.className = 'text-[11px] text-gray-500 dark:text-gray-400 mt-0.5';
+                meta.textContent = usedCount + ' عنصر مرتبط';
+
+                info.appendChild(name);
+                info.appendChild(meta);
+
+                const actions = document.createElement('div');
+                actions.className = 'flex gap-1.5 shrink-0';
+
+                const renameBtn = document.createElement('button');
+                renameBtn.type = 'button';
+                renameBtn.className = 'w-8 h-8 rounded-lg border border-black dark:border-gray-600 bg-gray-50 dark:bg-[#1e1e1e] text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-accent transition flex items-center justify-center';
+                renameBtn.innerHTML = '<i class="ph ph-pencil-simple"></i>';
+                renameBtn.title = 'تعديل اسم الفئة';
+                renameBtn.onclick = () => renameCategory(section, cat);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.type = 'button';
+                deleteBtn.className = 'w-8 h-8 rounded-lg border border-black dark:border-gray-600 bg-gray-50 dark:bg-[#1e1e1e] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition flex items-center justify-center';
+                deleteBtn.innerHTML = '<i class="ph ph-trash"></i>';
+                deleteBtn.title = 'حذف الفئة';
+                deleteBtn.onclick = () => deleteCategory(section, cat);
+
+                actions.appendChild(renameBtn);
+                actions.appendChild(deleteBtn);
+                row.appendChild(info);
+                row.appendChild(actions);
+                list.appendChild(row);
+            });
+        }
+
+        function renameCategory(section, oldName) {
+            const newName = prompt('أدخل الاسم الجديد للفئة:', oldName);
+            if (newName === null) return;
+
+            const safeName = newName.trim();
+            if (!safeName) {
+                showSettingsMessage('اسم الفئة لا يمكن أن يكون فارغاً.', 'error');
+                return;
+            }
+
+            if (safeName.toLowerCase() === oldName.toLowerCase()) return;
+
+            const categories = getSectionCategories(section);
+            const exists = categories.some(cat => cat.toLowerCase() === safeName.toLowerCase());
+            if (exists) {
+                showSettingsMessage('توجد فئة بهذا الاسم مسبقاً.', 'error');
+                return;
+            }
+
+            appData.categories[section] = categories.map(cat => cat === oldName ? safeName : cat);
+            appData[section].forEach(item => {
+                if (item && item.category === oldName) item.category = safeName;
+            });
+
+            saveData();
+            if (section === currentCategory) {
+                populateCategoryFilters();
+                document.getElementById('categoryFilter').value = 'all';
+                renderData();
+            }
+            renderCategorySettings();
+            showSettingsMessage('تم تعديل اسم الفئة بنجاح.');
+        }
+
+        function deleteCategory(section, catName) {
+            const usedCount = appData[section].filter(item => item && item.category === catName).length;
+            const message = usedCount > 0
+                ? `هل تريد حذف الفئة "${catName}"؟ سيتم نقل ${usedCount} عنصر إلى بدون فئة.`
+                : `هل تريد حذف الفئة "${catName}"؟`;
+
+            if (!confirm(message)) return;
+
+            appData.categories[section] = getSectionCategories(section).filter(cat => cat !== catName);
+            appData[section].forEach(item => {
+                if (item && item.category === catName) item.category = '';
+            });
+
+            saveData();
+            if (section === currentCategory) {
+                populateCategoryFilters();
+                document.getElementById('categoryFilter').value = 'all';
+                renderData();
+            }
+            renderCategorySettings();
+            showSettingsMessage('تم حذف الفئة بنجاح.');
+        }
+
+        function switchCategory(cat) {
+            currentCategory = cat;
+            document.getElementById('main-header-title').innerHTML = `<i class="ph-fill ${categoryInfo[cat].icon} text-primary dark:text-accent"></i> ${categoryInfo[cat].title}`;
+            
+            // تصفير الفلتر عند تبديل القسم
+            populateCategoryFilters();
+            document.getElementById('categoryFilter').value = 'all';
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const iconContainer = btn.querySelector('.icon-container');
+                const text = btn.querySelector('span');
+                const icon = iconContainer.querySelector('i');
+                
+                if (btn.dataset.cat === cat) {
+                    iconContainer.classList.add('bg-white/20', 'border-black', 'text-white');
+                    iconContainer.classList.remove('border-transparent', 'text-white/60');
+                    text.classList.add('text-white'); text.classList.remove('text-white/60');
+                    icon.classList.add('ph-fill');
+                } else {
+                    iconContainer.classList.remove('bg-white/20', 'border-black', 'text-white');
+                    iconContainer.classList.add('border-transparent', 'text-white/60');
+                    text.classList.remove('text-white'); text.classList.add('text-white/60');
+                    icon.classList.remove('ph-fill');
+                }
+            });
+            renderData();
+        }
+
+        function openSidebar() { document.getElementById('sidebarOverlay').classList.remove('hidden'); setTimeout(() => { document.getElementById('sidebarOverlay').classList.remove('opacity-0'); document.getElementById('sidebarMenu').classList.remove('translate-x-full'); }, 10); }
+        function closeSidebar() { document.getElementById('sidebarOverlay').classList.add('opacity-0'); document.getElementById('sidebarMenu').classList.add('translate-x-full'); setTimeout(() => { document.getElementById('sidebarOverlay').classList.add('hidden'); }, 300); }
+
+        // ================= رسم البيانات مع تطبيق الفلتر =================
+        function renderData() {
+            const container = document.getElementById('content-area');
+            container.innerHTML = '';
+            
+            let data = appData[currentCategory];
+            const filterValue = document.getElementById('categoryFilter').value;
+            
+            // تطبيق الفلترة
+            if (filterValue !== 'all') {
+                data = data.filter(item => item.category === filterValue);
+            }
+
+            const isDark = document.documentElement.classList.contains('dark');
+            document.getElementById('item-count-badge').innerText = `${data.length}`;
+
+            if (data.length === 0) {
+                container.innerHTML = `<div class="text-center text-gray-500 py-20"><p class="font-bold">لا يوجد عناصر هنا.</p></div>`;
+                return;
+            }
+
+            data.forEach((item, index) => {
+                // البحث عن الـ index الحقيقي في المصفوفة الأصلية لتفادي أخطاء الحذف والتعديل أثناء الفلترة
+                const originalIndex = appData[currentCategory].indexOf(item);
+                
+                const safeTitle = escapeHTML(item.title);
+                const safeContent = escapeHTML(item.content);
+                const safeUrl = escapeHTML(item.url || '');
+                const safeDate = item.date || '';
+                const catBadgeHtml = item.category ? `<span class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded text-[10px] font-bold border border-black dark:border-gray-600 mb-1 inline-block shrink-0">${escapeHTML(item.category)}</span>` : '';
+
+                let cardHTML = '';
+
+                if (currentCategory === 'tasks') {
+                    const bgTask = item.completed ? (isDark ? 'bg-[#1e1e1e]/60 border-gray-800' : 'bg-gray-100 border-gray-300 text-gray-500') : (isDark ? 'bg-[#1e1e1e] border-gray-700' : 'bg-white border-black');
+                    const textTask = item.completed ? 'line-through text-gray-400' : (isDark ? 'text-gray-100' : 'text-gray-800');
+                    const iconTask = item.completed ? 'ph-check-square-offset text-gray-400' : 'ph-square text-primary dark:text-accent';
+                    
+                    cardHTML = `
+                        <div class="flex items-center gap-3 p-3.5 rounded-xl border ${bgTask} shadow-sm transition-all">
+                            <button onclick="toggleTask(${originalIndex})" class="text-2xl hover:scale-110 active:scale-90 transition-transform shrink-0"><i class="ph-fill ${iconTask}"></i></button>
+                            <div class="flex-1 flex flex-col min-w-0" onclick="toggleTask(${originalIndex})">
+                                ${item.category ? `<div class="mb-0.5">${catBadgeHtml}</div>` : ''}
+                                <span class="font-bold text-[15px] ${textTask} cursor-pointer select-none truncate">${safeTitle}</span>
+                            </div>
+                            <div class="flex gap-2 shrink-0 border-l border-gray-300 dark:border-gray-700 pl-2">
+                                <button onclick="editItem(${originalIndex})" class="text-gray-400 hover:text-blue-500 transition"><i class="ph ph-pencil-simple text-lg"></i></button>
+                                <button onclick="deleteItem(${originalIndex})" class="text-gray-400 hover:text-rose-500 transition"><i class="ph ph-trash text-lg"></i></button>
+                            </div>
+                        </div>`;
+                } 
+                else if (currentCategory === 'links') {
+                    const bgLink = isDark ? 'bg-[#1e1e1e] border-gray-700 hover:border-blue-500/50' : 'bg-blue-50/50 border-black hover:bg-blue-50';
+                    cardHTML = `
+                        <div class="flex flex-col p-4 rounded-xl border ${bgLink} shadow-sm transition-all cursor-pointer relative group" onclick="window.open('${formatURL(safeUrl)}', '_blank')">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="flex flex-col gap-1.5 max-w-[80%] min-w-0">
+                                    ${item.category ? `<div>${catBadgeHtml}</div>` : ''}
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center shrink-0 border border-black dark:border-blue-700/50"><i class="ph ph-link text-blue-600 dark:text-blue-400 font-bold"></i></div>
+                                        <h3 class="font-bold text-gray-800 dark:text-gray-100 text-[15px] truncate">${safeTitle}</h3>
+                                    </div>
+                                </div>
+                                <div class="flex gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0" onclick="event.stopPropagation()">
+                                    <button onclick="editItem(${originalIndex})" class="p-1.5 text-gray-400 hover:text-primary bg-white dark:bg-[#2a2a2a] border border-black dark:border-gray-600 rounded-lg"><i class="ph ph-pencil-simple"></i></button>
+                                    <button onclick="deleteItem(${originalIndex})" class="p-1.5 text-gray-400 hover:text-rose-500 bg-white dark:bg-[#2a2a2a] border border-black dark:border-gray-600 rounded-lg"><i class="ph ph-trash"></i></button>
+                                </div>
+                            </div>
+                            <p class="text-[12px] text-blue-600 dark:text-blue-400 font-mono truncate bg-white/50 dark:bg-black/20 p-2 rounded-lg border border-black/10 dark:border-gray-800 mt-1" dir="ltr">${safeUrl || safeContent}</p>
+                        </div>`;
+                }
+                else if (currentCategory === 'work') {
+                    const bgWork = isDark ? 'bg-[#1e1e1e] border-gray-700' : 'bg-white border-black';
+                    const rm = escapeHTML(item.rm || 'RM1'); const st = escapeHTML(item.st || 'ST1'); const rbrd = escapeHTML(item.rbrd || 'RB'); 
+                    const customInput = escapeHTML(item.customInput || '-'); const operation = escapeHTML(item.operation || 'غير محدد'); const reference = escapeHTML(item.reference || 'لا يوجد');
+
+                    cardHTML = `
+                        <div class="flex flex-col p-4 rounded-xl border ${bgWork} shadow-sm transition-all hover:shadow-md">
+                            <div class="flex justify-between items-start mb-3">
+                                <div class="flex flex-col gap-1.5 min-w-0">
+                                    ${item.category ? `<div>${catBadgeHtml}</div>` : ''}
+                                    <div class="flex flex-wrap gap-1.5" dir="ltr">
+                                        <span class="bg-primary dark:bg-accent text-white dark:text-[#1a1a1a] px-2 py-0.5 rounded font-bold text-[12px] border border-black">${rm}</span>
+                                        <span class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-2 py-0.5 rounded font-bold text-[12px] border border-black dark:border-gray-600">${st}</span>
+                                        <span class="bg-amber-200 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded font-bold text-[12px] border border-black dark:border-amber-700">${rbrd}</span>
+                                    </div>
+                                </div>
+                                <div class="flex gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                                    <button onclick="editItem(${originalIndex})" class="p-1.5 text-gray-400 hover:text-primary bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-600 rounded-lg"><i class="ph ph-pencil-simple"></i></button>
+                                    <button onclick="deleteItem(${originalIndex})" class="p-1.5 text-gray-400 hover:text-rose-500 bg-gray-50 dark:bg-[#2a2a2a] border border-black dark:border-gray-600 rounded-lg"><i class="ph ph-trash"></i></button>
+                                </div>
+                            </div>
+                            <div class="bg-gray-50 dark:bg-[#2a2a2a] p-3 rounded-lg border border-black/10 dark:border-gray-700" dir="ltr">
+                                <div class="flex items-center gap-2 mb-2 text-primary dark:text-accent">
+                                    <i class="ph-fill ph-gear text-lg"></i> <h3 class="font-bold text-[15px]">${operation}</h3>
+                                </div>
+                                <div class="space-y-1 pl-6">
+                                    <p class="text-[12px] text-gray-700 dark:text-gray-300 font-mono flex gap-2"><span class="text-gray-400 dark:text-gray-500 text-[10px] w-8">${rbrd}:</span> <span class="truncate">${customInput}</span></p>
+                                    <p class="text-[12px] text-gray-700 dark:text-gray-300 font-mono flex gap-2"><span class="text-gray-400 dark:text-gray-500 text-[10px] w-8">REF:</span> <span class="truncate">${reference}</span></p>
+                                </div>
+                            </div>
+                            <div class="text-left mt-2"><span class="text-[10px] font-bold text-gray-400"><i class="ph ph-clock"></i> ${safeDate}</span></div>
+                        </div>`;
+                }
+                else {
+                    const bgNote = isDark ? 'bg-[#1e1e1e] border-gray-700' : 'bg-[#fffdf0] border-black';
+                    cardHTML = `
+                        <div class="flex flex-col p-4 rounded-xl border ${bgNote} shadow-sm transition-all cursor-pointer hover:shadow-md" onclick="openViewModal(${originalIndex})">
+                            <div class="flex justify-between items-start mb-2 gap-2">
+                                <div class="flex flex-col min-w-0">
+                                    ${item.category ? `<div>${catBadgeHtml}</div>` : ''}
+                                    <h3 class="font-bold text-gray-900 dark:text-gray-100 text-[16px]">${safeTitle}</h3>
+                                </div>
+                                <div class="flex gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                                    <button onclick="editItem(${originalIndex})" class="p-1.5 text-gray-400 hover:text-primary transition"><i class="ph ph-pencil-simple"></i></button>
+                                    <button onclick="deleteItem(${originalIndex})" class="p-1.5 text-gray-400 hover:text-rose-500 transition"><i class="ph ph-trash"></i></button>
+                                </div>
+                            </div>
+                            <p class="text-[13px] text-gray-600 dark:text-gray-400 line-clamp-3 leading-relaxed mb-3">${safeContent}</p>
+                            <div class="text-left border-t border-black/10 dark:border-gray-800 pt-2"><span class="text-[10px] font-bold text-gray-400"><i class="ph ph-clock"></i> ${safeDate}</span></div>
+                        </div>`;
+                }
+
+                container.innerHTML += cardHTML;
+            });
+        }
+
+
+        // ================= الإضافة والتعديل =================
+        function openModal() {
+            document.getElementById('addForm').reset();
+            document.getElementById('itemId').value = '';
+            document.getElementById('modal-title').innerText = `إضافة ${categoryInfo[currentCategory].title}`;
+            
+            // تحديث قائمة الفئات
+            populateCategoryFilters();
+            
+            const basicFields = document.getElementById('basicFields');
+            const titleLabel = document.getElementById('titleLabel');
+            const titleInput = document.getElementById('itemTitle');
+            const contentField = document.getElementById('contentField');
+            const itemContent = document.getElementById('itemContent');
+            const urlField = document.getElementById('urlField');
+            const urlInput = document.getElementById('itemUrl');
+            
+            const workFields = document.getElementById('workFields');
+            const workReference = document.getElementById('workReference');
+            
+            updateCustomInputLabel(document.getElementById('workRbRd').value);
+
+            titleInput.removeAttribute('required');
+            itemContent.removeAttribute('required');
+            urlInput.removeAttribute('required');
+            workReference.removeAttribute('required');
+
+            if (currentCategory === 'work') {
+                basicFields.style.display = 'none'; 
+                workFields.style.display = 'block'; 
+                workReference.setAttribute('required', 'true');
+            } else {
+                basicFields.style.display = 'block';
+                workFields.style.display = 'none';
+
+                if (currentCategory === 'tasks') {
+                    titleLabel.innerText = 'مهمة جديدة'; titleInput.placeholder = 'مثال: شراء احتياجات المنزل...';
+                    contentField.style.display = 'none'; urlField.style.display = 'none';
+                    titleInput.setAttribute('required', 'true');
+                } else if (currentCategory === 'links') {
+                    titleLabel.innerText = 'عنوان الموقع'; titleInput.placeholder = 'مثال: محرك بحث جوجل';
+                    contentField.style.display = 'none'; urlField.style.display = 'block';
+                    titleInput.setAttribute('required', 'true'); urlInput.setAttribute('required', 'true');
+                } else {
+                    titleLabel.innerText = 'العنوان'; titleInput.placeholder = 'عنوان الملاحظة...';
+                    contentField.style.display = 'block'; urlField.style.display = 'none';
+                    titleInput.setAttribute('required', 'true'); itemContent.setAttribute('required', 'true');
+                }
+            }
+
+            document.getElementById('addModal').classList.remove('hidden');
+            document.getElementById('addModal').classList.add('flex');
+        }
+
+        function closeModal() {
+            document.getElementById('addModal').classList.add('hidden'); document.getElementById('addModal').classList.remove('flex');
+        }
+
+        function saveItem(e) {
+            e.preventDefault();
+            const id = document.getElementById('itemId').value;
+            let newItem = { 
+                completed: false, 
+                date: new Date().toLocaleDateString('en-GB'),
+                category: document.getElementById('itemCategory').value // حفظ الفئة
+            };
+
+            if (currentCategory === 'work') {
+                newItem.rm = document.getElementById('workRm').value;
+                newItem.st = document.getElementById('workSt').value;
+                newItem.rbrd = document.getElementById('workRbRd').value;
+                newItem.customInput = document.getElementById('workCustomInput').value;
+                newItem.operation = document.getElementById('workOperation').value;
+                newItem.reference = document.getElementById('workReference').value;
+                newItem.title = `${newItem.rm} - ${newItem.st}`; 
+                newItem.content = newItem.reference;
+            } else {
+                newItem.title = document.getElementById('itemTitle').value;
+                newItem.content = document.getElementById('itemContent').value;
+                newItem.url = document.getElementById('itemUrl').value;
+            }
+            
+            if (id === '') { appData[currentCategory].unshift(newItem); } 
+            else { 
+                newItem.completed = appData[currentCategory][id].completed; 
+                newItem.date = appData[currentCategory][id].date || newItem.date;
+                appData[currentCategory][id] = newItem; 
+            }
+            
+            saveData();
+            closeModal(); renderData();
+        }
+
+        function deleteItem(index) {
+            if(confirm('هل أنت متأكد من الحذف؟')) { appData[currentCategory].splice(index, 1); saveData(); renderData(); }
+        }
+
+        function editItem(index) {
+            openModal();
+            const item = appData[currentCategory][index];
+            document.getElementById('itemId').value = index;
+            document.getElementById('itemCategory').value = item.category || '';
+            
+            if (currentCategory === 'work') {
+                document.getElementById('workRm').value = item.rm || 'RM1';
+                document.getElementById('workSt').value = item.st || 'ST1';
+                document.getElementById('workRbRd').value = item.rbrd || 'RB';
+                document.getElementById('workCustomInput').value = item.customInput || '';
+                document.getElementById('workOperation').value = item.operation || 'Notching';
+                document.getElementById('workReference').value = item.reference || '';
+                updateCustomInputLabel(item.rbrd || 'RB');
+            } else {
+                document.getElementById('itemTitle').value = item.title;
+                document.getElementById('itemContent').value = item.content || '';
+                document.getElementById('itemUrl').value = item.url || ''; 
+            }
+        }
+
+        function toggleTask(index) {
+            appData['tasks'][index].completed = !appData['tasks'][index].completed;
+            saveData(); renderData();
+        }
+
+        // ================= نافذة القراءة =================
+        function openViewModal(index) {
+            const item = appData[currentCategory][index];
+            document.getElementById('viewItemId').value = index;
+            document.getElementById('viewTitle').value = item.title;
+            document.getElementById('viewContent').value = item.content; 
+            
+            const badge = document.getElementById('viewCategoryBadge');
+            if(item.category) { badge.style.display = 'inline-block'; badge.innerText = item.category; } 
+            else { badge.style.display = 'none'; }
+
+            document.getElementById('viewModal').classList.remove('hidden'); document.getElementById('viewModal').classList.add('flex');
+        }
+
+        function closeViewModal() {
+            document.getElementById('viewModal').classList.add('hidden'); document.getElementById('viewModal').classList.remove('flex');
+        }
+
+        function saveViewContent() {
+            const index = document.getElementById('viewItemId').value;
+            appData[currentCategory][index].title = document.getElementById('viewTitle').value;
+            appData[currentCategory][index].content = document.getElementById('viewContent').value;
+            saveData();
+            renderData(); closeViewModal();
+        }
+
+        async function copyViewContent() {
+            const textToCopy = document.getElementById('viewContent').value;
+            const btnText = document.getElementById('copyText');
+
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(textToCopy);
+                } else {
+                    const tempTextArea = document.createElement("textarea");
+                    tempTextArea.value = textToCopy;
+                    document.body.appendChild(tempTextArea);
+                    tempTextArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(tempTextArea);
+                }
+
+                if (btnText) {
+                    btnText.innerText = 'تم!';
+                    setTimeout(() => { btnText.innerText = 'نسخ'; }, 2000);
+                }
+            } catch (err) {
+                if (btnText) {
+                    btnText.innerText = 'فشل النسخ';
+                    setTimeout(() => { btnText.innerText = 'نسخ'; }, 2000);
+                }
+            }
+        }
+
+        // ================= برمجة التقويم =================
+        let navMonth, navYear, shiftStartDate;
+        function initCalendar() { const date = new Date(); navMonth = date.getMonth(); navYear = date.getFullYear(); const savedDate = localStorage.getItem('shiftStartDate'); shiftStartDate = savedDate ? new Date(savedDate) : null; }
+        function openCalendarModal() { document.getElementById('calendarModal').classList.remove('hidden'); document.getElementById('calendarModal').classList.add('flex'); renderCalendar(); }
+        function closeCalendarModal() { document.getElementById('calendarModal').classList.add('hidden'); document.getElementById('calendarModal').classList.remove('flex'); }
+        function changeMonth(step) { navMonth += step; if(navMonth > 11) { navMonth = 0; navYear++; } if(navMonth < 0) { navMonth = 11; navYear--; } renderCalendar(); }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendar-grid'); grid.innerHTML = '';
+            const monthsAr = ["جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان", "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+            document.getElementById('cal-month-year').innerText = `${monthsAr[navMonth]} ${navYear}`;
+            const firstDay = new Date(navYear, navMonth, 1).getDay(); const daysInMonth = new Date(navYear, navMonth + 1, 0).getDate();
+            const isDark = document.documentElement.classList.contains('dark');
+
+            for(let i=0; i<firstDay; i++) grid.innerHTML += `<div></div>`;
+
+            for(let i=1; i<=daysInMonth; i++) {
+                let cellDate = new Date(navYear, navMonth, i); cellDate.setHours(0,0,0,0); 
+                let bgColor = isDark ? 'bg-[#2a2a2a]' : 'bg-white';
+                let textColor = isDark ? 'text-gray-300' : 'text-gray-800';
+                let customClass = 'rounded-xl border border-black dark:border-gray-700';
+
+                if (shiftStartDate) {
+                    let start = new Date(shiftStartDate); start.setHours(0,0,0,0);
+                    let diffDays = Math.floor((cellDate.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+                    let cycle = ((Math.floor(diffDays / 2) % 2) + 2) % 2; 
+                    if (cycle === 0) { bgColor = 'bg-primary'; textColor = 'text-white font-bold'; } 
+                    else { bgColor = isDark ? 'bg-rose-900/40' : 'bg-rose-200'; textColor = isDark ? 'text-rose-300' : 'text-rose-800'; }
+                }
+
+                let isToday = (cellDate.getTime() === new Date().setHours(0,0,0,0));
+                if(isToday && !shiftStartDate) customClass += ' border-primary text-primary dark:border-accent dark:text-accent font-bold bg-primary/10';
+
+                grid.innerHTML += `<div onclick="setShiftStart(${navYear}, ${navMonth}, ${i})" class="aspect-square flex items-center justify-center cursor-pointer text-sm transition-transform active:scale-90 ${bgColor} ${textColor} ${customClass}">${i}</div>`;
+            }
+        }
+        function setShiftStart(y, m, d) { shiftStartDate = new Date(y, m, d); localStorage.setItem('shiftStartDate', shiftStartDate.toISOString()); renderCalendar(); }
+
+        Object.assign(window, {
+            updateCustomInputLabel,
+            toggleTheme,
+            renderData,
+            switchCategory,
+            openSidebar,
+            closeSidebar,
+            openModal,
+            closeModal,
+            saveItem,
+            editItem,
+            deleteItem,
+            toggleTask,
+            openViewModal,
+            closeViewModal,
+            saveViewContent,
+            copyViewContent,
+            addNewCategory,
+            openSettingsModal,
+            closeSettingsModal,
+            renderCategorySettings,
+            addCategoryFromSettings,
+            openCalendarModal,
+            closeCalendarModal,
+            changeMonth,
+            setShiftStart
+        });
+
+        initApp();
+    </script>
+</body>
+</html>
